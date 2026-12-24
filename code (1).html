@@ -1,0 +1,732 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>InvoicePro - Free Invoice Generator</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    :root {
+      --bg: #eef2f7;
+      --card: #ffffff;
+      --text: #1e293b;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --green: #16a34a;
+      --green-dark: #15803d;
+      --blue: #2563eb;
+      --blue-dark: #1d4ed8;
+      --gold: #f59e0b;
+      --gold-dark: #d97706;
+      --dark: #0f172a;
+      --danger: #dc2626;
+      --danger-bg: #fef2f2;
+      --ok-bg: #f0fdf4;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      margin: 0;
+      padding: 16px;
+      line-height: 1.5;
+    }
+
+    .box {
+      max-width: 720px;
+      margin: 0 auto;
+      background: var(--card);
+      padding: 24px;
+      border-radius: 18px;
+      box-shadow: 0 10px 25px rgba(15, 23, 42, 0.08);
+    }
+
+    h2 {
+      margin: 0 0 6px;
+      font-size: 24px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .subtitle {
+      margin: 0 0 18px;
+      color: var(--muted);
+      font-size: 14px;
+    }
+
+    .badge {
+      display: inline-block;
+      font-size: 12px;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 999px;
+      margin-bottom: 14px;
+    }
+    .badge-demo {
+      background: #fef3c7;
+      color: #92400e;
+      border: 1px solid #fde68a;
+    }
+    .badge-live {
+      background: #dcfce7;
+      color: #166534;
+      border: 1px solid #bbf7d0;
+    }
+
+    label {
+      display: block;
+      font-size: 13px;
+      font-weight: 600;
+      margin-top: 10px;
+      color: #334155;
+    }
+
+    input, select, textarea {
+      width: 100%;
+      padding: 13px 14px;
+      margin-top: 5px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      font-size: 16px;
+      color: var(--text);
+      background: #fff;
+      transition: border-color 0.2s, box-shadow 0.2s;
+    }
+    input:focus, select:focus, textarea:focus {
+      outline: none;
+      border-color: var(--blue);
+      box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+    }
+
+    .btn-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-top: 14px;
+    }
+
+    @media (max-width: 520px) {
+      .btn-row { grid-template-columns: 1fr; }
+    }
+
+    button {
+      width: 100%;
+      padding: 14px 16px;
+      border: 0;
+      border-radius: 10px;
+      color: #fff;
+      font-weight: 700;
+      font-size: 15px;
+      margin-top: 10px;
+      background: var(--green);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      transition: opacity 0.2s, transform 0.08s, background 0.2s;
+    }
+    button:hover:not(:disabled) { opacity: 0.94; }
+    button:active:not(:disabled) { transform: scale(0.99); }
+    button:disabled { opacity: 0.72; cursor: not-allowed; }
+
+    .blue { background: var(--blue); }
+    .gold { background: var(--gold); color: #111827; }
+    .grey { background: var(--dark); }
+
+    /* Spinning loader */
+    .spinner {
+      width: 16px;
+      height: 16px;
+      border: 2.5px solid rgba(255, 255, 255, 0.35);
+      border-top-color: #ffffff;
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+      display: inline-block;
+    }
+    .gold .spinner {
+      border-color: rgba(17, 24, 39, 0.25);
+      border-top-color: #111827;
+    }
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    .link-btn {
+      background: none;
+      border: none;
+      color: var(--blue);
+      font-weight: 600;
+      font-size: 14px;
+      padding: 6px 0;
+      margin-top: 8px;
+      width: auto;
+      cursor: pointer;
+      text-decoration: underline;
+    }
+    .link-btn .spinner {
+      border-color: rgba(37, 99, 235, 0.25);
+      border-top-color: var(--blue);
+    }
+
+    .msg {
+      margin-top: 14px;
+      padding: 12px 14px;
+      border-radius: 10px;
+      font-size: 14px;
+      display: none;
+    }
+    .msg.error {
+      display: block;
+      background: var(--danger-bg);
+      color: var(--danger);
+      border: 1px solid #fecaca;
+    }
+    .msg.success {
+      display: block;
+      background: var(--ok-bg);
+      color: #166534;
+      border: 1px solid #bbf7d0;
+    }
+
+    .topbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 12px;
+    }
+    .user-pill {
+      font-size: 13px;
+      color: var(--muted);
+    }
+    .usage-bar {
+      font-size: 12px;
+      font-weight: 700;
+      background: #f1f5f9;
+      padding: 5px 10px;
+      border-radius: 999px;
+      color: var(--text);
+    }
+
+    /* Invoice Preview */
+    #invoice {
+      border: 1px solid var(--border);
+      padding: 24px;
+      margin-top: 20px;
+      border-radius: 14px;
+      background: #fff;
+    }
+    .inv-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      flex-wrap: wrap;
+      gap: 12px;
+      border-bottom: 2px solid var(--border);
+      padding-bottom: 14px;
+      margin-bottom: 16px;
+    }
+    .inv-title {
+      font-size: 22px;
+      font-weight: 800;
+      color: var(--text);
+      margin: 0;
+    }
+    .inv-meta {
+      text-align: right;
+      font-size: 13px;
+      color: var(--muted);
+    }
+    .inv-row {
+      display: flex;
+      justify-content: space-between;
+      padding: 12px 0;
+      border-bottom: 1px solid var(--border);
+      font-size: 15px;
+    }
+    .inv-total {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-top: 16px;
+      font-size: 20px;
+      font-weight: 800;
+      color: var(--green);
+    }
+    .inv-pay {
+      margin-top: 16px;
+      padding: 12px 14px;
+      background: #f8fafc;
+      border-radius: 10px;
+      font-size: 14px;
+      border: 1px solid var(--border);
+      word-break: break-word;
+    }
+    .inv-empty {
+      color: var(--muted);
+      text-align: center;
+      padding: 18px 0;
+      font-size: 14px;
+    }
+
+    /* Print / PDF */
+    @media print {
+      body { background: #fff; padding: 0; }
+      .box { box-shadow: none; padding: 0; max-width: 100%; }
+      .no-print { display: none !important; }
+      #invoice { border: 1px solid #cbd5e1; margin-top: 0; }
+    }
+  </style>
+</head>
+<body>
+  <div class="box">
+
+    <!-- AUTH SCREEN -->
+    <div id="auth" class="no-print">
+      <h2>🧾 InvoicePro</h2>
+      <p class="subtitle">Create account to save invoices. Free: 3/month. Pro: Unlimited $5/month.</p>
+      <div id="modeBadge" class="badge badge-live">Live Cloud Connected</div>
+
+      <label for="email">Email Address</label>
+      <input id="email" type="email" placeholder="you@example.com" autocomplete="email" />
+
+      <label for="password">Password</label>
+      <input id="password" type="password" placeholder="Minimum 6 characters" autocomplete="current-password" />
+
+      <div class="btn-row">
+        <button id="btnSignUp" type="button">Create Account</button>
+        <button id="btnLogin" class="blue" type="button">Login</button>
+      </div>
+
+      <button id="btnForgot" class="link-btn" type="button">Forgot password?</button>
+      <div id="msg" class="msg" role="alert"></div>
+    </div>
+
+    <!-- RESET PASSWORD SCREEN (Shown after clicking email reset link) -->
+    <div id="resetBox" class="no-print" style="display:none">
+      <h2>🔐 Set New Password</h2>
+      <p class="subtitle">Enter a new password for your InvoicePro account.</p>
+      <label for="newPassword">New Password</label>
+      <input id="newPassword" type="password" placeholder="Minimum 6 characters" />
+      <button id="btnSavePassword" type="button">Update Password</button>
+      <div id="resetMsg" class="msg" role="alert"></div>
+    </div>
+
+    <!-- MAIN APP SCREEN -->
+    <div id="app" style="display:none">
+      <div class="no-print">
+        <div class="topbar">
+          <div class="user-pill" id="userInfo"></div>
+          <div class="usage-bar" id="usageInfo">Free Plan: 0 / 3 this month</div>
+        </div>
+
+        <label for="biz">Your Business Name</label>
+        <input id="biz" placeholder="e.g. Sparkle Home Cleaning" />
+
+        <label for="client">Client Name</label>
+        <input id="client" placeholder="e.g. John Doe" />
+
+        <div class="btn-row">
+          <div>
+            <label for="currency">Currency</label>
+            <select id="currency">
+              <option value="$">USD $</option>
+              <option value="£">GBP £</option>
+              <option value="€">EUR €</option>
+              <option value="₦">NGN ₦</option>
+            </select>
+          </div>
+          <div>
+            <label for="amount">Amount</label>
+            <input id="amount" type="number" step="0.01" min="0" placeholder="e.g. 120" />
+          </div>
+        </div>
+
+        <label for="work">Work Done / Service Description</label>
+        <input id="work" placeholder="e.g. House Cleaning (3 bedrooms)" />
+
+        <label for="pay">Payment Link or Bank Details</label>
+        <input id="pay" placeholder="e.g. paypal.me/yourname" />
+
+        <div class="btn-row">
+          <button id="btnCreateInv" type="button">Create Invoice</button>
+          <button id="btnPrint" class="blue" type="button">Download PDF</button>
+        </div>
+
+        <button id="btnPro" class="gold" type="button">⭐ Go Pro $5/month</button>
+        <button id="btnLogout" class="grey" type="button">Logout</button>
+
+        <div id="appMsg" class="msg" role="alert"></div>
+      </div>
+
+      <div id="invoice">
+        <div class="inv-empty">Fill the form above and click <b>Create Invoice</b> to preview it here.</div>
+      </div>
+    </div>
+
+  </div>
+
+  <script>
+    // =====================================================================
+    // 1. SUPABASE CONFIG (LIVE)
+    // =====================================================================
+    const SUPABASE_URL = "https://beoppnakuwyzxjrbdces.supabase.co";
+    const SUPABASE_KEY = "sb_publishable_DOXj4isUVd71LetyVp_t3Q_tE3AJ5EC";
+    const SELAR_PRO_URL = "https://selar.com/244n061h42";
+    const FREE_LIMIT = 3;
+
+    const isSupabaseConfigured =
+      SUPABASE_URL.startsWith("https://") &&
+      !SUPABASE_URL.includes("PASTE_") &&
+      !SUPABASE_KEY.includes("PASTE_") &&
+      SUPABASE_KEY.length > 20;
+
+    let db = null;
+    if (isSupabaseConfigured && window.supabase) {
+      try {
+        db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+      } catch (err) {
+        console.error("Supabase init error:", err);
+      }
+    }
+
+    // Update badge
+    const modeBadge = document.getElementById("modeBadge");
+    if (db) {
+      modeBadge.className = "badge badge-live";
+      modeBadge.textContent = "Live Cloud Connected";
+    } else {
+      modeBadge.className = "badge badge-demo";
+      modeBadge.textContent = "Demo Mode (Buttons work locally until Supabase keys are added)";
+    }
+
+    // =====================================================================
+    // 2. HELPERS: Messages & Button Spinner
+    // =====================================================================
+    const wait = (ms) => new Promise((res) => setTimeout(res, ms));
+
+    function showMsg(elId, text, type = "error") {
+      const el = document.getElementById(elId);
+      el.textContent = text;
+      el.className = "msg " + type;
+    }
+
+    function clearMsg(elId) {
+      const el = document.getElementById(elId);
+      el.textContent = "";
+      el.className = "msg";
+    }
+
+    // Wraps any button click with a spinning loader + disabled state
+    async function withSpinner(btn, labelWhileLoading, fn) {
+      if (!btn || btn.disabled) return;
+      const originalHTML = btn.innerHTML;
+      btn.disabled = true;
+      btn.innerHTML = `<span class="spinner"></span> ${labelWhileLoading}`;
+      try {
+        await fn();
+      } catch (err) {
+        console.error(err);
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = originalHTML;
+      }
+    }
+
+    function escapeHtml(str) {
+      return String(str || "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    // =====================================================================
+    // 3. LOCAL USAGE COUNTER (3 free invoices/month per email)
+    // =====================================================================
+    function getMonthKey(email) {
+      const d = new Date();
+      const ym = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+      return `invpro_count_${email}_${ym}`;
+    }
+
+    function getInvoiceCount(email) {
+      return Number(localStorage.getItem(getMonthKey(email)) || "0");
+    }
+
+    function incrementInvoiceCount(email) {
+      const next = getInvoiceCount(email) + 1;
+      localStorage.setItem(getMonthKey(email), String(next));
+      return next;
+    }
+
+    function updateUsageUI(email) {
+      const used = getInvoiceCount(email);
+      document.getElementById("usageInfo").textContent = `Free Plan: ${used} / ${FREE_LIMIT} this month`;
+    }
+
+    // =====================================================================
+    // 4. LOCAL DEMO AUTH (Fallback if Supabase fails to load)
+    // =====================================================================
+    function getDemoUsers() {
+      try {
+        return JSON.parse(localStorage.getItem("invpro_demo_users") || "{}");
+      } catch {
+        return {};
+      }
+    }
+
+    function saveDemoUsers(users) {
+      localStorage.setItem("invpro_demo_users", JSON.stringify(users));
+    }
+
+    let currentUser = null;
+
+    function showApp(user) {
+      currentUser = user;
+      document.getElementById("auth").style.display = "none";
+      document.getElementById("resetBox").style.display = "none";
+      document.getElementById("app").style.display = "block";
+      document.getElementById("userInfo").innerHTML = `Logged in as <b>${escapeHtml(user.email)}</b>`;
+      updateUsageUI(user.email);
+      clearMsg("appMsg");
+    }
+
+    // =====================================================================
+    // 5. AUTH BUTTON HANDLERS (All spin on click)
+    // =====================================================================
+    const emailEl = document.getElementById("email");
+    const passwordEl = document.getElementById("password");
+
+    document.getElementById("btnSignUp").addEventListener("click", function () {
+      withSpinner(this, "Creating...", async () => {
+        clearMsg("msg");
+        const email = emailEl.value.trim().toLowerCase();
+        const password = passwordEl.value;
+
+        if (!email || !email.includes("@")) {
+          return showMsg("msg", "Please enter a valid email address.", "error");
+        }
+        if (password.length < 6) {
+          return showMsg("msg", "Password must be at least 6 characters.", "error");
+        }
+
+        if (db) {
+          const { error } = await db.auth.signUp({ email, password });
+          if (error) return showMsg("msg", error.message, "error");
+          showMsg("msg", "Account created! Check your email to confirm, then click Login.", "success");
+        } else {
+          await wait(700);
+          const users = getDemoUsers();
+          if (users[email]) {
+            return showMsg("msg", "An account with this email already exists. Click Login.", "error");
+          }
+          users[email] = password;
+          saveDemoUsers(users);
+          localStorage.setItem("invpro_demo_session", email);
+          showMsg("msg", "Demo account created! Logging you in...", "success");
+          await wait(500);
+          showApp({ email });
+        }
+      });
+    });
+
+    document.getElementById("btnLogin").addEventListener("click", function () {
+      withSpinner(this, "Logging in...", async () => {
+        clearMsg("msg");
+        const email = emailEl.value.trim().toLowerCase();
+        const password = passwordEl.value;
+
+        if (!email || !password) {
+          return showMsg("msg", "Please enter both email and password.", "error");
+        }
+
+        if (db) {
+          const { data, error } = await db.auth.signInWithPassword({ email, password });
+          if (error) return showMsg("msg", error.message, "error");
+          showApp(data.user);
+        } else {
+          await wait(700);
+          const users = getDemoUsers();
+          if (!users[email]) {
+            return showMsg("msg", "Account not found. Click Create Account first.", "error");
+          }
+          if (users[email] !== password) {
+            return showMsg("msg", "Incorrect password. Try again.", "error");
+          }
+          localStorage.setItem("invpro_demo_session", email);
+          showApp({ email });
+        }
+      });
+    });
+
+    document.getElementById("btnForgot").addEventListener("click", function () {
+      withSpinner(this, "Sending...", async () => {
+        clearMsg("msg");
+        const email = emailEl.value.trim().toLowerCase();
+        if (!email || !email.includes("@")) {
+          return showMsg("msg", "Type your email address first, then click Forgot password.", "error");
+        }
+
+        if (db) {
+          const { error } = await db.auth.resetPasswordForEmail(email, {
+            redirectTo: window.location.origin + window.location.pathname,
+          });
+          if (error) return showMsg("msg", error.message, "error");
+          showMsg("msg", "Reset link sent to your email. Check inbox or spam.", "success");
+        } else {
+          await wait(700);
+          showMsg("msg", "Demo Mode: Password reset emails will work once Supabase keys are added.", "success");
+        }
+      });
+    });
+
+    document.getElementById("btnSavePassword").addEventListener("click", function () {
+      withSpinner(this, "Updating...", async () => {
+        clearMsg("resetMsg");
+        const newPassword = document.getElementById("newPassword").value;
+        if (newPassword.length < 6) {
+          return showMsg("resetMsg", "Password must be at least 6 characters.", "error");
+        }
+        if (db) {
+          const { error } = await db.auth.updateUser({ password: newPassword });
+          if (error) return showMsg("resetMsg", error.message, "error");
+          showMsg("resetMsg", "Password updated! Redirecting...", "success");
+          await wait(900);
+          window.location.href = window.location.origin + window.location.pathname;
+        }
+      });
+    });
+
+    // =====================================================================
+    // 6. APP BUTTON HANDLERS (All spin on click)
+    // =====================================================================
+    document.getElementById("btnCreateInv").addEventListener("click", function () {
+      withSpinner(this, "Generating...", async () => {
+        clearMsg("appMsg");
+        const biz = document.getElementById("biz").value.trim() || "My Business";
+        const client = document.getElementById("client").value.trim();
+        const currency = document.getElementById("currency").value;
+        const work = document.getElementById("work").value.trim();
+        const amountRaw = document.getElementById("amount").value;
+        const amount = Number(amountRaw);
+        const pay = document.getElementById("pay").value.trim();
+
+        if (!client || !work || !amountRaw || isNaN(amount) || amount <= 0) {
+          return showMsg("appMsg", "Please fill Client Name, Work Done, and a valid Amount.", "error");
+        }
+
+        if (currentUser && getInvoiceCount(currentUser.email) >= FREE_LIMIT) {
+          return showMsg(
+            "appMsg",
+            `You have reached your Free limit (${FREE_LIMIT} invoices this month). Click "Go Pro $5/month" for unlimited invoices.`,
+            "error"
+          );
+        }
+
+        await wait(500);
+
+        const invNo = "INV-" + Date.now().toString().slice(-6);
+        const today = new Date().toLocaleDateString("en-US", {
+          year: "numeric",
+          month: "short",
+          day: "numeric",
+        });
+
+        document.getElementById("invoice").innerHTML = `
+          <div class="inv-head">
+            <div>
+              <h3 class="inv-title">${escapeHtml(biz)}</h3>
+              <div style="font-size:13px;color:#64748b;margin-top:4px;">Billed To: <b style="color:#1e293b;">${escapeHtml(client)}</b></div>
+            </div>
+            <div class="inv-meta">
+              <div><b>INVOICE #${invNo}</b></div>
+              <div>Date: ${today}</div>
+            </div>
+          </div>
+
+          <div class="inv-row">
+            <span>${escapeHtml(work)}</span>
+            <b>${currency}${amount.toFixed(2)}</b>
+          </div>
+
+          <div class="inv-total">
+            <span>Total Due</span>
+            <span>${currency}${amount.toFixed(2)}</span>
+          </div>
+
+          ${pay ? `<div class="inv-pay"><b>Payment Details:</b> ${escapeHtml(pay)}</div>` : ""}
+          <p style="text-align:center;color:#64748b;font-size:13px;margin:20px 0 0;">Thank you for your business!</p>
+        `;
+
+        if (currentUser) {
+          incrementInvoiceCount(currentUser.email);
+          updateUsageUI(currentUser.email);
+        }
+
+        showMsg("appMsg", `Invoice #${invNo} created! Scroll down to review or click Download PDF.`, "success");
+      });
+    });
+
+    document.getElementById("btnPrint").addEventListener("click", function () {
+      withSpinner(this, "Preparing PDF...", async () => {
+        await wait(400);
+        window.print();
+      });
+    });
+
+    document.getElementById("btnPro").addEventListener("click", function () {
+      withSpinner(this, "Opening Selar...", async () => {
+        await wait(450);
+        window.open(SELAR_PRO_URL, "_blank", "noopener,noreferrer");
+      });
+    });
+
+    document.getElementById("btnLogout").addEventListener("click", function () {
+      withSpinner(this, "Logging out...", async () => {
+        if (db) {
+          await db.auth.signOut();
+        } else {
+          await wait(450);
+          localStorage.removeItem("invpro_demo_session");
+        }
+        window.location.reload();
+      });
+    });
+
+    // =====================================================================
+    // 7. INITIAL SESSION CHECK
+    // =====================================================================
+    if (db) {
+      db.auth.onAuthStateChange((event, session) => {
+        if (event === "PASSWORD_RECOVERY") {
+          document.getElementById("auth").style.display = "none";
+          document.getElementById("app").style.display = "none";
+          document.getElementById("resetBox").style.display = "block";
+        } else if (session && session.user) {
+          showApp(session.user);
+        }
+      });
+
+      db.auth.getSession().then(({ data }) => {
+        if (data && data.session && data.session.user) {
+          showApp(data.session.user);
+        }
+      });
+    } else {
+      const savedEmail = localStorage.getItem("invpro_demo_session");
+      if (savedEmail) {
+        showApp({ email: savedEmail });
+      }
+    }
+  </script>
+</body>
+</html>
