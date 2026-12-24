@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html><head>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>InvoicePro - Free Invoice Generator</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+body{font-family:Arial;background:#eef2f7;margin:0;padding:15px}
+.box{max-width:720px;margin:auto;background:#fff;padding:22px;border-radius:18px}
+input,select{width:100%;padding:13px;margin:6px 0;border:1px solid #ddd;border-radius:10px;box-sizing:border-box;font-size:16px}
+button{width:100%;padding:15px;border:0;border-radius:10px;color:#fff;font-weight:bold;margin:6px 0;background:#16a34a}
+.blue{background:#2563eb}.gold{background:#f59e0b}.grey{background:#111}
+a{color:#2563eb;cursor:pointer}
+#invoice{border:1px solid #eee;padding:20px;margin-top:15px;border-radius:12px}
+@media print{button,input,select,.no-print{display:none}}
+</style></head>
+<body><div class="box">
+
+<div id="auth" class="no-print">
+<h2>🧾 InvoicePro</h2>
+<p>Create account to save invoices. Free: 3/month. Pro: Unlimited $5/month.</p>
+<input id="email" type="email" placeholder="Email address">
+<input id="password" type="password" placeholder="Password">
+<button onclick="signUp()">Create Account</button>
+<button class="blue" onclick="login()">Login</button>
+<p><a onclick="forgot()">Forgot password?</a></p>
+<p id="msg"></p>
+</div>
+
+<div id="app" style="display:none">
+<div class="no-print">
+<p id="userInfo"></p>
+<input id="biz" placeholder="Your Business Name">
+<input id="client" placeholder="Client Name">
+<select id="currency"><option value="$">USD $</option><option value="£">GBP £</option><option value="€">EUR €</option><option value="₦">NGN ₦</option></select>
+<input id="work" placeholder="Work Done e.g. House Cleaning">
+<input id="amount" type="number" placeholder="Amount e.g. 120">
+<input id="pay" placeholder="Pay here e.g. paypal.me/yourname">
+<button onclick="makeInvoice()">Create Invoice</button>
+<button class="blue" onclick="window.print()">Download PDF</button>
+<button class="gold" onclick="window.open('https://selar.com/244n061h42')">⭐ Go Pro $5/month</button>
+<button class="grey" onclick="logout()">Logout</button>
+</div>
+<div id="invoice">Invoice preview here</div>
+</div>
+
+</div>
+<script>
+// PASTE YOUR SUPABASE KEYS HERE
+const SUPABASE_URL="PASTE-PROJECT-URL-HERE";
+const SUPABASE_KEY="PASTE-ANON-KEY-HERE";
+const db=supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+const msg=t=>document.getElementById('msg').innerText=t;
+
+async function signUp(){
+ let {error}=await db.auth.signUp({email:email.value,password:password.value});
+ msg(error?error.message:"Account created. Check your email to confirm, then login.");
+}
+async function login(){
+ let {data,error}=await db.auth.signInWithPassword({email:email.value,password:password.value});
+ if(error) return msg(error.message);
+ showApp(data.user);
+}
+async function forgot(){
+ if(!email.value) return msg("Type your email first, then click Forgot password");
+ let {error}=await db.auth.resetPasswordForEmail(email.value,{redirectTo:location.href});
+ msg(error?error.message:"Reset link sent to your email. Check inbox/spam.");
+}
+async function logout(){await db.auth.signOut();location.reload();}
+function showApp(user){
+ auth.style.display='none';app.style.display='block';
+ userInfo.innerHTML="Logged in as <b>"+user.email+"</b>";
+}
+// If user don login before, open app straight
+db.auth.getSession().then(({data})=>{if(data.session)showApp(data.session.user)});
+
+function makeInvoice(){
+ let no='INV-'+Date.now().toString().slice(-6);
+ invoice.innerHTML=`<h2>${biz.value||'My Business'}</h2>
+ <p><b>Invoice:</b> ${no}</p><p><b>Billed To:</b> ${client.value}</p><hr>
+ <p>${work.value}<span style="float:right">${currency.value}${amount.value}</span></p><hr>
+ <h3 style="color:#16a34a">Total: ${currency.value}${Number(amount.value).toFixed(2)}</h3>
+ <p><b>Pay here:</b> ${pay.value}</p><p>Thank you.</p>`;
+}
+</script></body></html>
