@@ -29,7 +29,7 @@ def insert_pro_code(code: str) -> None:
     url = f"{SUPABASE_URL}/rest/v1/pro_codes"
     headers = {
         "apikey": SUPABASE_SERVICE_KEY,
-        "Authorization": f"Bearer {SUPABASE_SERVICE_KEY}",
+    
         "Content-Type": "application/json",
         "Prefer": "return=minimal",
     }
