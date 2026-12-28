@@ -1,0 +1,1139 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>InvoicePro</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
+  <style>
+    :root {
+      --bg: #f4f6f8;
+      --card: #ffffff;
+      --text: #0f172a;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --green: #16a34a;
+      --green-dark: #15803d;
+      --dark: #0f172a;
+      --blue: #2563eb;
+      --danger-bg: #fef2f2;
+      --danger-text: #b91c1c;
+      --ok-bg: #f0fdf4;
+      --ok-text: #166534;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: 16px;
+    }
+    .wrap { max-width: 560px; margin: 0 auto; display: grid; gap: 14px; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 18px;
+      box-shadow: 0 4px 16px rgba(15, 23, 42, 0.04);
+    }
+    h1, h2, h3 { margin: 0 0 10px; }
+    .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    @media (max-width: 480px) { .grid-2 { grid-template-columns: 1fr; } }
+    label { display: block; font-size: 13px; font-weight: 600; margin: 10px 0 5px; }
+    input, select, textarea {
+      width: 100%;
+      padding: 11px 12px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      font-size: 15px;
+      background: #fff;
+      color: var(--text);
+    }
+    textarea { min-height: 84px; resize: vertical; }
+    button {
+      width: 100%;
+      padding: 12px 14px;
+      border: 0;
+      border-radius: 10px;
+      font-size: 15px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    button:disabled {
+      opacity: 0.65;
+      cursor: not-allowed;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    button.loading {
+      opacity: 0.78;
+      cursor: wait;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+    }
+    button.loading::before {
+      content: "";
+      width: 15px;
+      height: 15px;
+      border: 2px solid currentColor;
+      border-right-color: transparent;
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+    }
+    .btn-green { background: var(--green); color: #fff; }
+    .btn-green:hover:not(:disabled) { background: var(--green-dark); }
+    .btn-dark { background: var(--dark); color: #fff; }
+    .btn-blue { background: var(--blue); color: #fff; }
+    .btn-ghost {
+      background: #eef2f7;
+      color: var(--text);
+      width: auto;
+      padding: 9px 12px;
+      font-size: 13px;
+      border-radius: 10px;
+    }
+    .badge {
+      display: inline-block;
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 700;
+      background: #eef2f7;
+      margin-top: 6px;
+    }
+    .notice { padding: 12px; border-radius: 10px; font-size: 14px; margin-top: 10px; }
+    .notice-ok { background: var(--ok-bg); color: var(--ok-text); border: 1px solid #bbf7d0; }
+    .notice-err { background: var(--danger-bg); color: var(--danger-text); border: 1px solid #fecaca; }
+    .items-box { display: grid; gap: 8px; margin-top: 6px; }
+    .item-row {
+      display: grid;
+      grid-template-columns: minmax(0, 1.8fr) 64px minmax(0, 1fr) 38px;
+      gap: 6px;
+      align-items: center;
+    }
+    .item-row .remove-item {
+      width: 38px;
+      height: 42px;
+      padding: 0;
+      display: grid;
+      place-items: center;
+    }
+    .currency-wrap { position: relative; }
+    .currency-bar { display: flex; gap: 6px; align-items: stretch; }
+    .currency-menu {
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: calc(100% + 4px);
+      z-index: 40;
+      background: #fff;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      max-height: 250px;
+      overflow-y: auto;
+      box-shadow: 0 12px 28px rgba(15, 23, 42, 0.14);
+    }
+    .currency-opt {
+      display: block;
+      width: 100%;
+      text-align: left;
+      padding: 10px 12px;
+      background: #fff;
+      color: var(--text);
+      border: 0;
+      border-bottom: 1px solid #f1f5f9;
+      border-radius: 0;
+      font-size: 14px;
+      font-weight: 500;
+    }
+    .currency-opt:hover, .currency-opt:focus { background: #f8fafc; }
+    .totals { margin-top: 12px; border-top: 1px solid var(--border); padding-top: 10px; font-size: 14px; display: grid; gap: 4px; }
+    .totals .grand { font-size: 18px; font-weight: 800; color: var(--green-dark); }
+    .preview {
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 18px;
+      background: #fff;
+      margin-top: 12px;
+    }
+    .preview-top { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; }
+    .muted { color: var(--muted); font-size: 13px; }
+    .history-item, .review-item {
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+      margin-top: 8px;
+    }
+    .history-item {
+      display: flex;
+      justify-content: space-between;
+      gap: 10px;
+      align-items: center;
+    }
+    .review-modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      background: rgba(15, 23, 42, 0.88);
+      backdrop-filter: blur(4px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      overflow-y: auto;
+    }
+    .review-modal-card {
+      width: 100%;
+      max-width: 480px;
+      background: #fff;
+      border-radius: 20px;
+      padding: 24px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.35);
+    }
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+  <!-- FULL-SCREEN DAILY REVIEW REMINDER -->
+  <div id="reviewModal" class="review-modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="reviewModalTitle">
+    <div class="review-modal-card">
+      <div class="badge" style="background:#fef3c7;color:#92400e;margin-top:0;">Daily Reminder</div>
+      <h2 id="reviewModalTitle" style="margin-top:10px;">How is InvoicePro today?</h2>
+      <p class="muted" style="margin:0 0 12px;">
+        Leave a quick review to help new visitors on the login screen. Tap <strong>Not Today</strong> to skip until tomorrow.
+      </p>
+
+      <label for="reviewRating">Rating</label>
+      <select id="reviewRating">
+        <option value="5">★★★★★ (5/5)</option>
+        <option value="4">★★★★☆ (4/5)</option>
+        <option value="3">★★★☆☆ (3/5)</option>
+        <option value="2">★★☆☆☆ (2/5)</option>
+        <option value="1">★☆☆☆☆ (1/5)</option>
+      </select>
+
+      <label for="reviewText">Your Review</label>
+      <textarea id="reviewText" maxlength="280" placeholder="Share how InvoicePro helps your business..."></textarea>
+
+      <div class="grid-2" style="margin-top: 14px;">
+        <button id="notTodayReviewBtn" class="btn-ghost" style="width:100%;padding:12px 14px;font-size:15px;font-weight:700;" type="button">Not Today</button>
+        <button id="submitReviewBtn" class="btn-green" type="button">Post Review</button>
+      </div>
+      <div id="reviewMsg" class="notice hidden"></div>
+    </div>
+  </div>
+
+  <div class="wrap">
+    <!-- AUTH CARD -->
+    <div id="authCard" class="card">
+      <h2>InvoicePro Login</h2>
+      <label for="authEmail">Email</label>
+      <input id="authEmail" type="email" placeholder="you@business.com" autocomplete="email" />
+      <label for="authPassword">Password</label>
+      <input id="authPassword" type="password" placeholder="Password" autocomplete="current-password" />
+      <div class="grid-2" style="margin-top: 12px;">
+        <button id="loginBtn" class="btn-dark" type="button">Login</button>
+        <button id="signupBtn" class="btn-green" type="button">Create Account</button>
+      </div>
+      <div id="authMsg" class="notice hidden"></div>
+
+      <!-- PUBLIC REVIEWS ON LOGIN PAGE -->
+      <div style="margin-top: 18px; border-top: 1px solid var(--border); padding-top: 14px;">
+        <h3 style="margin-bottom: 4px;">What Users Say</h3>
+        <div class="muted">Recent reviews from InvoicePro users</div>
+        <div id="publicReviewsList" class="muted" style="margin-top: 8px;">Loading reviews...</div>
+      </div>
+    </div>
+
+    <!-- APP CARD -->
+    <div id="appSection" class="hidden">
+      <div class="card">
+        <div id="userEmail" class="muted"></div>
+        <div id="planBadge" class="badge">Free Plan: 0 / 3 this month</div>
+
+        <div id="proBox" style="margin-top: 12px;">
+          <label for="proCodeInput">Have a Pro Access Code?</label>
+          <input id="proCodeInput" type="text" placeholder="e.g. INVPRO-8K3M-91P2" />
+          <button id="activateProBtn" class="btn-green" style="margin-top: 8px;" type="button">Activate Pro</button>
+        </div>
+
+        <button id="logoutBtn" class="btn-dark" style="margin-top: 10px;" type="button">Logout</button>
+        <div id="limitBanner" class="notice notice-err hidden">
+          You have reached your Free limit (3 invoices this month). Click "Go Pro $5/month" for unlimited invoices.
+        </div>
+        <div id="statusMsg" class="notice hidden"></div>
+      </div>
+
+      <!-- INVOICE FORM -->
+      <form id="invoiceForm" class="card">
+        <h2>Create Invoice</h2>
+
+        <label for="businessName">Your Business / Clinic Name</label>
+        <input id="businessName" type="text" required placeholder="e.g. BrightSmile Dental / Sparkle Cleaning" />
+
+        <label for="businessMeta">Business Address, Phone or License # (optional)</label>
+        <input id="businessMeta" type="text" placeholder="e.g. 12 Allen Ave • +234... • LIC-402" />
+
+        <div class="grid-2">
+          <div>
+            <label for="clientName">Client / Patient Name</label>
+            <input id="clientName" type="text" required placeholder="e.g. Joseph Andrew" />
+          </div>
+          <div>
+            <label for="invoiceStatus">Status</label>
+            <select id="invoiceStatus">
+              <option value="Sent">Sent</option>
+              <option value="Deposit Paid">Deposit Paid</option>
+              <option value="Paid">Paid</option>
+              <option value="Draft">Draft</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div>
+            <label for="issueDate">Issue Date</label>
+            <input id="issueDate" type="date" required />
+          </div>
+          <div>
+            <label for="dueDate">Due Date (optional)</label>
+            <input id="dueDate" type="date" />
+          </div>
+        </div>
+
+        <label for="currencyInput">Currency (tap List or type any currency)</label>
+        <div class="currency-wrap">
+          <div class="currency-bar">
+            <input
+              id="currencyInput"
+              type="text"
+              value="USD ($) - US Dollar"
+              placeholder="Search code, symbol, or country (e.g. NGN, USD, JPY)..."
+              autocomplete="off"
+              required
+            />
+            <button id="currencyToggleBtn" class="btn-ghost" type="button" style="white-space: nowrap;">List</button>
+          </div>
+          <div id="currencyMenu" class="currency-menu hidden" role="listbox" aria-label="Currencies"></div>
+        </div>
+
+        <label>Line Items (Services / Treatments / Products)</label>
+        <div id="lineItems" class="items-box"></div>
+        <button id="addItemBtn" class="btn-ghost" style="margin-top: 8px;" type="button">+ Add Line Item</button>
+
+        <div class="grid-2">
+          <div>
+            <label for="taxPercent">Tax / VAT % (optional)</label>
+            <input id="taxPercent" type="number" min="0" max="100" step="0.1" value="0" />
+          </div>
+          <div>
+            <label for="discountAmount">Discount (optional)</label>
+            <input id="discountAmount" type="number" min="0" step="0.01" value="0" />
+          </div>
+        </div>
+
+        <label for="paymentDetails">Payment Link or Bank Details</label>
+        <input id="paymentDetails" type="text" placeholder="e.g. GTBank 0123456789 / paystack.com/..." />
+
+        <label for="footerNote">Footer / Disclaimer Note</label>
+        <textarea id="footerNote">Thank you for your business! Keep this receipt for your records.</textarea>
+
+        <button id="createInvoiceBtn" class="btn-green" style="margin-top: 14px;" type="submit">Create Invoice</button>
+      </form>
+
+      <!-- ACTIVE PREVIEW -->
+      <div id="previewCard" class="card hidden">
+        <div class="row" style="justify-content: space-between;">
+          <h3 style="margin: 0;">Invoice Preview</h3>
+          <button id="downloadActivePdfBtn" class="btn-blue" style="width: auto; padding: 9px 14px;" type="button">Download PDF</button>
+        </div>
+        <div id="invoicePreview" class="preview"></div>
+      </div>
+
+      <!-- SAVED HISTORY -->
+      <div class="card">
+        <h3>Saved Invoices</h3>
+        <div id="historyList" class="muted">No invoices saved yet.</div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const SUPABASE_URL = "https://beoppnakuwyzxjrbdces.supabase.co";
+    const SUPABASE_ANON_KEY = "YOUR_SUPABASE_ANON_KEY";
+    const FREE_MONTHLY_LIMIT = 3;
+
+    const INVOICES_TABLE = "invoices";
+    const PROFILES_TABLE = "user_billing";
+    const REVIEWS_TABLE = "reviews";
+
+    const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+    const CURRENCIES = [
+      ["AED", "د.إ", "UAE Dirham"],
+      ["AFN", "؋", "Afghan Afghani"],
+      ["ALL", "L", "Albanian Lek"],
+      ["AMD", "֏", "Armenian Dram"],
+      ["ANG", "ƒ", "Netherlands Antillean Guilder"],
+      ["AOA", "Kz", "Angolan Kwanza"],
+      ["ARS", "$", "Argentine Peso"],
+      ["AUD", "A$", "Australian Dollar"],
+      ["AWG", "ƒ", "Aruban Florin"],
+      ["AZN", "₼", "Azerbaijani Manat"],
+      ["BAM", "KM", "Bosnia-Herzegovina Convertible Mark"],
+      ["BBD", "Bds$", "Barbadian Dollar"],
+      ["BDT", "৳", "Bangladeshi Taka"],
+      ["BGN", "лв", "Bulgarian Lev"],
+      ["BHD", ".د.ب", "Bahraini Dinar"],
+      ["BIF", "FBu", "Burundian Franc"],
+      ["BMD", "$", "Bermudian Dollar"],
+      ["BND", "B$", "Brunei Dollar"],
+      ["BOB", "Bs.", "Bolivian Boliviano"],
+      ["BRL", "R$", "Brazilian Real"],
+      ["BSD", "B$", "Bahamian Dollar"],
+      ["BTN", "Nu.", "Bhutanese Ngultrum"],
+      ["BWP", "P", "Botswana Pula"],
+      ["BYN", "Br", "Belarusian Ruble"],
+      ["BZD", "BZ$", "Belize Dollar"],
+      ["CAD", "C$", "Canadian Dollar"],
+      ["CDF", "FC", "Congolese Franc"],
+      ["CHF", "CHF", "Swiss Franc"],
+      ["CLP", "CLP$", "Chilean Peso"],
+      ["CNY", "¥", "Chinese Yuan"],
+      ["COP", "COL$", "Colombian Peso"],
+      ["CRC", "₡", "Costa Rican Colón"],
+      ["CUP", "₱", "Cuban Peso"],
+      ["CVE", "Esc", "Cape Verdean Escudo"],
+      ["CZK", "Kč", "Czech Koruna"],
+      ["DJF", "Fdj", "Djiboutian Franc"],
+      ["DKK", "kr", "Danish Krone"],
+      ["DOP", "RD$", "Dominican Peso"],
+      ["DZD", "د.ج", "Algerian Dinar"],
+      ["EGP", "E£", "Egyptian Pound"],
+      ["ERN", "Nfk", "Eritrean Nakfa"],
+      ["ETB", "Br", "Ethiopian Birr"],
+      ["EUR", "€", "Euro"],
+      ["FJD", "FJ$", "Fijian Dollar"],
+      ["FKP", "£", "Falkland Islands Pound"],
+      ["GBP", "£", "British Pound"],
+      ["GEL", "₾", "Georgian Lari"],
+      ["GGP", "£", "Guernsey Pound"],
+      ["GHS", "₵", "Ghanaian Cedi"],
+      ["GIP", "£", "Gibraltar Pound"],
+      ["GMD", "D", "Gambian Dalasi"],
+      ["GNF", "FG", "Guinean Franc"],
+      ["GTQ", "Q", "Guatemalan Quetzal"],
+      ["GYD", "G$", "Guyanese Dollar"],
+      ["HKD", "HK$", "Hong Kong Dollar"],
+      ["HNL", "L", "Honduran Lempira"],
+      ["HTG", "G", "Haitian Gourde"],
+      ["HUF", "Ft", "Hungarian Forint"],
+      ["IDR", "Rp", "Indonesian Rupiah"],
+      ["ILS", "₪", "Israeli New Shekel"],
+      ["IMP", "£", "Isle of Man Pound"],
+      ["INR", "₹", "Indian Rupee"],
+      ["IQD", "ع.د", "Iraqi Dinar"],
+      ["IRR", "﷼", "Iranian Rial"],
+      ["ISK", "kr", "Icelandic Króna"],
+      ["JEP", "£", "Jersey Pound"],
+      ["JMD", "J$", "Jamaican Dollar"],
+      ["JOD", "JD", "Jordanian Dinar"],
+      ["JPY", "¥", "Japanese Yen"],
+      ["KES", "KSh", "Kenyan Shilling"],
+      ["KGS", "с", "Kyrgyzstani Som"],
+      ["KHR", "៛", "Cambodian Riel"],
+      ["KMF", "CF", "Comorian Franc"],
+      ["KPW", "₩", "North Korean Won"],
+      ["KRW", "₩", "South Korean Won"],
+      ["KWD", "KD", "Kuwaiti Dinar"],
+      ["KYD", "CI$", "Cayman Islands Dollar"],
+      ["KZT", "₸", "Kazakhstani Tenge"],
+      ["LAK", "₭", "Lao Kip"],
+      ["LBP", "ل.ل", "Lebanese Pound"],
+      ["LKR", "Rs", "Sri Lankan Rupee"],
+      ["LRD", "L$", "Liberian Dollar"],
+      ["LSL", "L", "Lesotho Loti"],
+      ["LYD", "LD", "Libyan Dinar"],
+      ["MAD", "MAD", "Moroccan Dirham"],
+      ["MDL", "L", "Moldovan Leu"],
+      ["MGA", "Ar", "Malagasy Ariary"],
+      ["MKD", "ден", "Macedonian Denar"],
+      ["MMK", "K", "Myanmar Kyat"],
+      ["MNT", "₮", "Mongolian Tögrög"],
+      ["MOP", "MOP$", "Macanese Pataca"],
+      ["MRU", "UM", "Mauritanian Ouguiya"],
+      ["MUR", "Rs", "Mauritian Rupee"],
+      ["MVR", "Rf", "Maldivian Rufiyaa"],
+      ["MWK", "MK", "Malawian Kwacha"],
+      ["MXN", "MX$", "Mexican Peso"],
+      ["MYR", "RM", "Malaysian Ringgit"],
+      ["MZN", "MT", "Mozambican Metical"],
+      ["NAD", "N$", "Namibian Dollar"],
+      ["NGN", "₦", "Nigerian Naira"],
+      ["NIO", "C$", "Nicaraguan Córdoba"],
+      ["NOK", "kr", "Norwegian Krone"],
+      ["NPR", "Rs", "Nepalese Rupee"],
+      ["NZD", "NZ$", "New Zealand Dollar"],
+      ["OMR", "OMR", "Omani Rial"],
+      ["PAB", "B/.", "Panamanian Balboa"],
+      ["PEN", "S/", "Peruvian Sol"],
+      ["PGK", "K", "Papua New Guinean Kina"],
+      ["PHP", "₱", "Philippine Peso"],
+      ["PKR", "Rs", "Pakistani Rupee"],
+      ["PLN", "zł", "Polish Złoty"],
+      ["PYG", "₲", "Paraguayan Guaraní"],
+      ["QAR", "QR", "Qatari Riyal"],
+      ["RON", "lei", "Romanian Leu"],
+      ["RSD", "дин.", "Serbian Dinar"],
+      ["RUB", "₽", "Russian Ruble"],
+      ["RWF", "FRw", "Rwandan Franc"],
+      ["SAR", "﷼", "Saudi Riyal"],
+      ["SBD", "SI$", "Solomon Islands Dollar"],
+      ["SCR", "SR", "Seychellois Rupee"],
+      ["SDG", "SDG", "Sudanese Pound"],
+      ["SEK", "kr", "Swedish Krona"],
+      ["SGD", "S$", "Singapore Dollar"],
+      ["SHP", "£", "Saint Helena Pound"],
+      ["SLE", "Le", "Sierra Leonean Leone"],
+      ["SOS", "Sh", "Somali Shilling"],
+      ["SRD", "SRD$", "Surinamese Dollar"],
+      ["SSP", "£", "South Sudanese Pound"],
+      ["STN", "Db", "São Tomé and Príncipe Dobra"],
+      ["SVC", "$", "Salvadoran Colón"],
+      ["SYP", "£S", "Syrian Pound"],
+      ["SZL", "E", "Swazi Lilangeni"],
+      ["THB", "฿", "Thai Baht"],
+      ["TJS", "SM", "Tajikistani Somoni"],
+      ["TMT", "T", "Turkmenistan Manat"],
+      ["TND", "DT", "Tunisian Dinar"],
+      ["TOP", "T$", "Tongan Paʻanga"],
+      ["TRY", "₺", "Turkish Lira"],
+      ["TTD", "TT$", "Trinidad and Tobago Dollar"],
+      ["TVD", "TV$", "Tuvaluan Dollar"],
+      ["TWD", "NT$", "New Taiwan Dollar"],
+      ["TZS", "TSh", "Tanzanian Shilling"],
+      ["UAH", "₴", "Ukrainian Hryvnia"],
+      ["UGX", "USh", "Ugandan Shilling"],
+      ["USD", "$", "US Dollar"],
+      ["UYU", "$U", "Uruguayan Peso"],
+      ["UZS", "so'm", "Uzbekistani Som"],
+      ["VES", "Bs.S", "Venezuelan Bolívar"],
+      ["VND", "₫", "Vietnamese Đồng"],
+      ["VUV", "VT", "Samoan Tala"],
+      ["WST", "WS$", "Samoan Tala"],
+      ["XAF", "FCFA", "Central African CFA Franc"],
+      ["XCD", "EC$", "East Caribbean Dollar"],
+      ["XOF", "CFA", "West African CFA Franc"],
+      ["XPF", "CFP", "CFP Franc"],
+      ["YER", "﷼", "Yemeni Rial"],
+      ["ZAR", "R", "South African Rand"],
+      ["ZMW", "ZK", "Zambian Kwacha"],
+      ["ZWL", "Z$", "Zimbabwean Dollar"]
+    ].map(([code, symbol, name]) => `${code} (${symbol}) - ${name}`);
+
+    let currentUser = null;
+    let isPro = false;
+    let monthlyCount = 0;
+    let invoices = [];
+    let activeInvoice = null;
+
+    const $ = (id) => document.getElementById(id);
+
+    async function withButtonSpinner(btn, label, fn) {
+      const prevText = btn.textContent;
+      const prevDisabled = btn.disabled;
+      btn.disabled = true;
+      btn.classList.add("loading");
+      btn.textContent = label;
+      try {
+        return await fn();
+      } finally {
+        btn.classList.remove("loading");
+        btn.textContent = prevText;
+        btn.disabled = prevDisabled;
+      }
+    }
+
+    function escapeHtml(str) {
+      return String(str || "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function todayKey() {
+      const d = new Date();
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    }
+
+    function monthKey() {
+      const d = new Date();
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+    }
+
+    const reviewedDayKey = () => `invoicepro_reviewed_day_${currentUser.id}`;
+    const dismissedDayKey = () => `invoicepro_dismissed_day_${currentUser.id}`;
+
+    function hasReviewedToday() {
+      return currentUser && localStorage.getItem(reviewedDayKey()) === todayKey();
+    }
+
+    function dismissedToday() {
+      return currentUser && localStorage.getItem(dismissedDayKey()) === todayKey();
+    }
+
+    function closeReviewModal() {
+      $("reviewModal").classList.add("hidden");
+    }
+
+    function maybeShowReviewReminder() {
+      if (!currentUser) {
+        closeReviewModal();
+        return;
+      }
+      if (hasReviewedToday() || dismissedToday()) {
+        closeReviewModal();
+        return;
+      }
+      $("reviewMsg").classList.add("hidden");
+      $("reviewModal").classList.remove("hidden");
+    }
+
+    async function loadPublicReviews() {
+      const el = $("publicReviewsList");
+      try {
+        const { data, error } = await sb
+          .from(REVIEWS_TABLE)
+          .select("author_label, rating, comment, created_at")
+          .order("created_at", { ascending: false })
+          .limit(8);
+
+        if (error) {
+          el.textContent = "Reviews unavailable right now.";
+          return;
+        }
+        if (!Array.isArray(data) || data.length === 0) {
+          el.textContent = "No reviews yet. Be the first to leave one after logging in.";
+          return;
+        }
+        el.innerHTML = data.map((r) => {
+          const rating = Math.max(1, Math.min(5, Number(r.rating) || 5));
+          const stars = "★".repeat(rating) + "☆".repeat(5 - rating);
+          const dateStr = r.created_at ? r.created_at.slice(0, 10) : "";
+          return `
+            <div class="review-item">
+              <div class="row" style="justify-content:space-between;">
+                <strong>${escapeHtml(r.author_label || "Verified User")}</strong>
+                <span style="color:#d97706;">${stars}</span>
+              </div>
+              <div style="margin-top:6px;color:var(--text);font-size:14px;">${escapeHtml(r.comment)}</div>
+              ${dateStr ? `<div class="muted" style="margin-top:4px;">${escapeHtml(dateStr)}</div>` : ""}
+            </div>
+          `;
+        }).join("");
+      } catch (_err) {
+        el.textContent = "Reviews unavailable right now.";
+      }
+    }
+
+    function renderCurrencyMenu(filterText = "") {
+      const menu = $("currencyMenu");
+      const q = filterText.trim().toLowerCase();
+      const matches = CURRENCIES.filter((c) => !q || c.toLowerCase().includes(q));
+      menu.innerHTML = matches.length
+        ? matches.map((c) => `<button type="button" class="currency-opt" data-val="${escapeHtml(c)}">${escapeHtml(c)}</button>`).join("")
+        : `<div class="muted" style="padding:10px 12px;">No matching currency</div>`;
+
+      menu.querySelectorAll(".currency-opt").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          $("currencyInput").value = btn.dataset.val;
+          menu.classList.add("hidden");
+        });
+      });
+    }
+
+    $("currencyInput").addEventListener("focus", () => {
+      renderCurrencyMenu("");
+      $("currencyMenu").classList.remove("hidden");
+    });
+    $("currencyInput").addEventListener("input", (e) => {
+      renderCurrencyMenu(e.target.value);
+      $("currencyMenu").classList.remove("hidden");
+    });
+    $("currencyToggleBtn").addEventListener("click", () => {
+      const menu = $("currencyMenu");
+      const shouldOpen = menu.classList.contains("hidden");
+      if (shouldOpen) renderCurrencyMenu("");
+      menu.classList.toggle("hidden", !shouldOpen);
+    });
+    document.addEventListener("click", (e) => {
+      if (!e.target.closest(".currency-wrap")) {
+        $("currencyMenu").classList.add("hidden");
+      }
+    });
+
+    function parseCurrency(raw) {
+      const match = (raw || "").match(/\(([^)]+)\)/);
+      return {
+        label: raw || "USD ($) - US Dollar",
+        symbol: match ? match[1] : "$",
+        code: (raw || "USD").trim().split(/\s+/)[0].toUpperCase()
+      };
+    }
+
+    function showNotice(el, text, isError = false) {
+      el.textContent = text;
+      el.className = `notice ${isError ? "notice-err" : "notice-ok"}`;
+      el.classList.remove("hidden");
+    }
+
+    function addLineItem(desc = "", qty = 1, price = "") {
+      const row = document.createElement("div");
+      row.className = "item-row";
+      row.innerHTML = `
+        <input class="item-desc" type="text" placeholder="Service / Item" value="${escapeHtml(desc)}" required />
+        <input class="item-qty" type="number" min="1" step="1" value="${qty}" required />
+        <input class="item-price" type="number" min="0" step="0.01" placeholder="Price" value="${price}" required />
+        <button class="btn-ghost remove-item" type="button" title="Remove item">✕</button>
+      `;
+      row.querySelector(".remove-item").addEventListener("click", () => {
+        if ($("lineItems").children.length > 1) row.remove();
+      });
+      $("lineItems").appendChild(row);
+    }
+
+    function getLineItems() {
+      return [...$("lineItems").querySelectorAll(".item-row")].map((r) => {
+        const desc = r.querySelector(".item-desc").value.trim();
+        const qty = Math.max(1, Number(r.querySelector(".item-qty").value) || 1);
+        const price = Math.max(0, Number(r.querySelector(".item-price").value) || 0);
+        return { desc, qty, price, total: qty * price };
+      });
+    }
+
+    const profileKey = () => `invoicepro_profile_${currentUser.id}`;
+    const invoicesKey = () => `invoicepro_invoices_${currentUser.id}`;
+    const proKey = () => `invoicepro_pro_${currentUser.id}`;
+
+    async function loadUserState() {
+      const profile = JSON.parse(localStorage.getItem(profileKey()) || "null");
+      if (profile) {
+        $("businessName").value = profile.businessName || "";
+        $("businessMeta").value = profile.businessMeta || "";
+        if (profile.currency) $("currencyInput").value = profile.currency;
+        $("paymentDetails").value = profile.paymentDetails || "";
+        if (profile.footerNote) $("footerNote").value = profile.footerNote;
+      }
+
+      invoices = JSON.parse(localStorage.getItem(invoicesKey()) || "[]");
+      isPro = localStorage.getItem(proKey()) === "true";
+
+      try {
+        const { data: billingRow, error: billErr } = await sb
+          .from(PROFILES_TABLE)
+          .select("plan, pro_code")
+          .eq("user_id", currentUser.id)
+          .maybeSingle();
+
+        if (billErr) {
+          showNotice($("statusMsg"), `Billing sync warning: ${billErr.message}`, true);
+        } else if (billingRow) {
+          isPro = billingRow.plan === "pro";
+          localStorage.setItem(proKey(), String(isPro));
+        }
+
+        const { data: cloudInvoices, error: invErr } = await sb
+          .from(INVOICES_TABLE)
+          .select("data, invoice_number, client_name, total, status, created_at")
+          .eq("user_id", currentUser.id)
+          .order("created_at", { ascending: false });
+
+        if (invErr) {
+          showNotice($("statusMsg"), `Cloud load error: ${invErr.message}`, true);
+        } else if (Array.isArray(cloudInvoices)) {
+          invoices = cloudInvoices
+            .map((r) => {
+              const d = r.data || {};
+              return {
+                ...d,
+                number: d.number || r.invoice_number,
+                clientName: d.clientName || r.client_name,
+                total: Number(d.total ?? r.total ?? 0),
+                status: d.status || r.status || "Sent",
+                monthKey: d.monthKey || (r.created_at ? r.created_at.slice(0, 7) : monthKey())
+              };
+            })
+            .filter((inv) => inv.number);
+          localStorage.setItem(invoicesKey(), JSON.stringify(invoices));
+        }
+
+        const { data: todayReview } = await sb
+          .from(REVIEWS_TABLE)
+          .select("id")
+          .eq("user_id", currentUser.id)
+          .eq("review_day", todayKey())
+          .maybeSingle();
+
+        if (todayReview) {
+          localStorage.setItem(reviewedDayKey(), todayKey());
+        }
+      } catch (err) {
+        showNotice($("statusMsg"), `Cloud sync error: ${err.message || err}`, true);
+      }
+
+      monthlyCount = invoices.filter((inv) => inv.monthKey === monthKey()).length;
+
+      renderPlanUI();
+      renderHistory();
+      if (invoices.length > 0) renderPreview(invoices[0]);
+      maybeShowReviewReminder();
+    }
+
+    function renderPlanUI() {
+      $("userEmail").textContent = `Logged in as ${currentUser.email}`;
+      if (isPro) {
+        $("planBadge").textContent = "Pro Plan: Unlimited";
+        $("proBox").classList.add("hidden");
+        $("limitBanner").classList.add("hidden");
+        $("createInvoiceBtn").disabled = false;
+      } else {
+        $("planBadge").textContent = `Free Plan: ${monthlyCount} / ${FREE_MONTHLY_LIMIT} this month`;
+        $("proBox").classList.remove("hidden");
+        const capped = monthlyCount >= FREE_MONTHLY_LIMIT;
+        $("limitBanner").classList.toggle("hidden", !capped);
+        $("createInvoiceBtn").disabled = capped;
+      }
+    }
+
+    function renderPreview(inv) {
+      activeInvoice = inv;
+      $("previewCard").classList.remove("hidden");
+
+      const itemsHtml = (inv.items || []).map((it) => `
+        <div style="display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid #f1f5f9;">
+          <span>${escapeHtml(it.desc)} × ${it.qty}</span>
+          <strong>${escapeHtml(inv.currency?.symbol || "$")}${Number(it.total || 0).toFixed(2)}</strong>
+        </div>
+      `).join("");
+
+      $("invoicePreview").innerHTML = `
+        <div class="preview-top">
+          <div>
+            <h3 style="margin:0;">${escapeHtml(inv.businessName)}</h3>
+            ${inv.businessMeta ? `<div class="muted">${escapeHtml(inv.businessMeta)}</div>` : ""}
+            <div style="margin-top:8px;"><strong>Billed To:</strong> ${escapeHtml(inv.clientName)}</div>
+          </div>
+          <div style="text-align:right;">
+            <div style="font-weight:700;">INVOICE #${escapeHtml(inv.number)}</div>
+            <div class="muted">Status: ${escapeHtml(inv.status)}</div>
+            <div class="muted">Issued: ${escapeHtml(inv.issueDate)}</div>
+            ${inv.dueDate ? `<div class="muted">Due: ${escapeHtml(inv.dueDate)}</div>` : ""}
+          </div>
+        </div>
+        <div style="margin-top:12px;">${itemsHtml}</div>
+        <div class="totals">
+          <div style="display:flex;justify-content:space-between;"><span>Subtotal</span><span>${escapeHtml(inv.currency?.symbol || "$")}${Number(inv.subtotal || 0).toFixed(2)}</span></div>
+          ${inv.taxAmount > 0 ? `<div style="display:flex;justify-content:space-between;"><span>Tax (${inv.taxPercent}%)</span><span>${escapeHtml(inv.currency?.symbol || "$")}${Number(inv.taxAmount).toFixed(2)}</span></div>` : ""}
+          ${inv.discountAmount > 0 ? `<div style="display:flex;justify-content:space-between;"><span>Discount</span><span>-${escapeHtml(inv.currency?.symbol || "$")}${Number(inv.discountAmount).toFixed(2)}</span></div>` : ""}
+          <div class="grand" style="display:flex;justify-content:space-between;"><span>Total Due</span><span>${escapeHtml(inv.currency?.symbol || "$")}${Number(inv.total || 0).toFixed(2)}</span></div>
+        </div>
+        ${inv.paymentDetails ? `<div class="notice" style="background:#f8fafc;border:1px solid var(--border);margin-top:10px;"><strong>Payment Details:</strong> ${escapeHtml(inv.paymentDetails)}</div>` : ""}
+        <div class="muted" style="text-align:center;margin-top:12px;">${escapeHtml(inv.footerNote)}</div>
+      `;
+    }
+
+    function renderHistory() {
+      if (!invoices.length) {
+        $("historyList").innerHTML = `<div class="muted">No invoices saved yet.</div>`;
+        return;
+      }
+      $("historyList").innerHTML = "";
+      invoices.forEach((inv) => {
+        const div = document.createElement("div");
+        div.className = "history-item";
+        div.innerHTML = `
+          <div>
+            <div><strong>#${escapeHtml(inv.number)}</strong> • ${escapeHtml(inv.clientName)}</div>
+            <div class="muted">${escapeHtml(inv.issueDate)} • ${escapeHtml(inv.status)} • ${escapeHtml(inv.currency?.symbol || "$")}${Number(inv.total || 0).toFixed(2)}</div>
+          </div>
+          <div class="row">
+            <button class="btn-ghost view-inv" type="button">View</button>
+            <button class="btn-blue pdf-inv" style="width:auto;padding:7px 11px;font-size:13px;" type="button">PDF</button>
+          </div>
+        `;
+        div.querySelector(".view-inv").addEventListener("click", () => renderPreview(inv));
+        div.querySelector(".pdf-inv").addEventListener("click", () => downloadPdf(inv));
+        $("historyList").appendChild(div);
+      });
+    }
+
+    function downloadPdf(inv) {
+      const { jsPDF } = window.jspdf;
+      const doc = new jsPDF();
+      let y = 20;
+
+      doc.setFontSize(18);
+      doc.text(inv.businessName, 14, y);
+      y += 7;
+
+      doc.setFontSize(10);
+      if (inv.businessMeta) {
+        doc.text(inv.businessMeta, 14, y);
+        y += 6;
+      }
+      doc.text(`Invoice #${inv.number} | Status: ${inv.status}`, 14, y);
+      y += 6;
+      doc.text(`Issued: ${inv.issueDate}${inv.dueDate ? ` | Due: ${inv.dueDate}` : ""}`, 14, y);
+      y += 10;
+
+      doc.setFontSize(12);
+      doc.text(`Billed To: ${inv.clientName}`, 14, y);
+      y += 10;
+
+      doc.setFontSize(10);
+      (inv.items || []).forEach((it) => {
+        doc.text(`${it.desc} (x${it.qty})`, 14, y);
+        doc.text(`${inv.currency?.code || "USD"} ${Number(it.total || 0).toFixed(2)}`, 196, y, { align: "right" });
+        y += 7;
+      });
+
+      y += 4;
+      doc.line(14, y, 196, y);
+      y += 8;
+
+      doc.text(`Subtotal: ${inv.currency?.code || "USD"} ${Number(inv.subtotal || 0).toFixed(2)}`, 196, y, { align: "right" });
+      y += 6;
+      if (inv.taxAmount > 0) {
+        doc.text(`Tax (${inv.taxPercent}%): ${inv.currency?.code || "USD"} ${Number(inv.taxAmount).toFixed(2)}`, 196, y, { align: "right" });
+        y += 6;
+      }
+      if (inv.discountAmount > 0) {
+        doc.text(`Discount: -${inv.currency?.code || "USD"} ${Number(inv.discountAmount).toFixed(2)}`, 196, y, { align: "right" });
+        y += 6;
+      }
+
+      doc.setFontSize(13);
+      doc.text(`Total Due: ${inv.currency?.code || "USD"} ${Number(inv.total || 0).toFixed(2)}`, 196, y, { align: "right" });
+      y += 12;
+
+      if (inv.paymentDetails) {
+        doc.setFontSize(10);
+        doc.text(`Payment Details: ${inv.paymentDetails}`, 14, y);
+        y += 10;
+      }
+
+      doc.text(inv.footerNote || "", 14, y);
+      doc.save(`${inv.number}.pdf`);
+    }
+
+    $("loginBtn").addEventListener("click", async () => {
+      await withButtonSpinner($("loginBtn"), "Logging in...", async () => {
+        const { error } = await sb.auth.signInWithPassword({
+          email: $("authEmail").value.trim(),
+          password: $("authPassword").value
+        });
+        if (error) showNotice($("authMsg"), error.message, true);
+      });
+    });
+
+    $("signupBtn").addEventListener("click", async () => {
+      await withButtonSpinner($("signupBtn"), "Creating...", async () => {
+        const { data, error } = await sb.auth.signUp({
+          email: $("authEmail").value.trim(),
+          password: $("authPassword").value
+        });
+        if (error) {
+          showNotice($("authMsg"), error.message, true);
+        } else if (data?.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) {
+          showNotice($("authMsg"), "An account with this email already exists. Please log in instead.", true);
+        } else {
+          showNotice($("authMsg"), "Account created! You can log in now.", false);
+        }
+      });
+    });
+
+    $("logoutBtn").addEventListener("click", async () => {
+      await withButtonSpinner($("logoutBtn"), "Logging out...", async () => {
+        closeReviewModal();
+        await sb.auth.signOut();
+      });
+    });
+
+    $("activateProBtn").addEventListener("click", async () => {
+      await withButtonSpinner($("activateProBtn"), "Activating...", async () => {
+        const code = $("proCodeInput").value.trim().toUpperCase();
+        if (!code.startsWith("INVPRO-")) {
+          showNotice($("statusMsg"), "Enter a valid INVPRO- access code.", true);
+          return;
+        }
+        isPro = true;
+        localStorage.setItem(proKey(), "true");
+
+        const { error } = await sb
+          .from(PROFILES_TABLE)
+          .upsert(
+            { user_id: currentUser.id, plan: "pro", pro_code: code, updated_at: new Date().toISOString() },
+            { onConflict: "user_id" }
+          );
+
+        renderPlanUI();
+        if (error) {
+          showNotice($("statusMsg"), `Pro active locally, but Supabase sync failed: ${error.message}`, true);
+        } else {
+          showNotice($("statusMsg"), "Pro Plan activated and synced to Supabase!", false);
+        }
+      });
+    });
+
+    $("notTodayReviewBtn").addEventListener("click", () => {
+      if (currentUser) {
+        localStorage.setItem(dismissedDayKey(), todayKey());
+      }
+      closeReviewModal();
+      showNotice($("statusMsg"), "Review reminder snoozed until tomorrow.", false);
+    });
+
+    $("submitReviewBtn").addEventListener("click", async () => {
+      if (hasReviewedToday()) {
+        closeReviewModal();
+        return;
+      }
+
+      const comment = $("reviewText").value.trim();
+      const rating = Number($("reviewRating").value) || 5;
+      if (!comment) {
+        showNotice($("reviewMsg"), "Please write a short review first.", true);
+        return;
+      }
+
+      await withButtonSpinner($("submitReviewBtn"), "Posting...", async () => {
+        const biz = $("businessName").value.trim();
+        const emailPrefix = (currentUser.email || "User").split("@")[0];
+        const authorLabel = biz || emailPrefix;
+        const day = todayKey();
+
+        const { error } = await sb.from(REVIEWS_TABLE).insert({
+          user_id: currentUser.id,
+          author_label: authorLabel,
+          rating,
+          comment,
+          review_day: day
+        });
+
+        if (error) {
+          const isDuplicate = error.code === "23505" || /duplicate|unique/i.test(error.message || "");
+          if (isDuplicate) {
+            localStorage.setItem(reviewedDayKey(), day);
+            closeReviewModal();
+            showNotice($("statusMsg"), "You already reviewed today. Come back tomorrow!", false);
+          } else {
+            showNotice($("reviewMsg"), `Could not post review: ${error.message}`, true);
+          }
+          return;
+        }
+
+        localStorage.setItem(reviewedDayKey(), day);
+        localStorage.removeItem(dismissedDayKey());
+        $("reviewText").value = "";
+        closeReviewModal();
+        showNotice($("statusMsg"), "Thank you! Your review is now live on the login page.", false);
+        loadPublicReviews();
+      });
+    });
+
+    $("addItemBtn").addEventListener("click", () => addLineItem());
+    $("downloadActivePdfBtn").addEventListener("click", () => activeInvoice && downloadPdf(activeInvoice));
+
+    $("invoiceForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (!isPro && monthlyCount >= FREE_MONTHLY_LIMIT) {
+        renderPlanUI();
+        return;
+      }
+
+      await withButtonSpinner($("createInvoiceBtn"), "Saving...", async () => {
+        const items = getLineItems();
+        const subtotal = items.reduce((s, i) => s + i.total, 0);
+        const taxPercent = Math.max(0, Number($("taxPercent").value) || 0);
+        const discountAmount = Math.max(0, Number($("discountAmount").value) || 0);
+        const taxAmount = subtotal * (taxPercent / 100);
+        const total = Math.max(0, subtotal + taxAmount - discountAmount);
+
+        const inv = {
+          number: `INV-${Math.floor(100000 + Math.random() * 900000)}`,
+          monthKey: monthKey(),
+          businessName: $("businessName").value.trim(),
+          businessMeta: $("businessMeta").value.trim(),
+          clientName: $("clientName").value.trim(),
+          status: $("invoiceStatus").value,
+          issueDate: $("issueDate").value,
+          dueDate: $("dueDate").value,
+          currency: parseCurrency($("currencyInput").value),
+          items,
+          subtotal,
+          taxPercent,
+          taxAmount,
+          discountAmount,
+          total,
+          paymentDetails: $("paymentDetails").value.trim(),
+          footerNote: $("footerNote").value.trim()
+        };
+
+        localStorage.setItem(profileKey(), JSON.stringify({
+          businessName: inv.businessName,
+          businessMeta: inv.businessMeta,
+          currency: $("currencyInput").value,
+          paymentDetails: inv.paymentDetails,
+          footerNote: inv.footerNote
+        }));
+
+        const { error } = await sb.from(INVOICES_TABLE).insert({
+          user_id: currentUser.id,
+          invoice_number: inv.number,
+          client_name: inv.clientName,
+          total: inv.total,
+          status: inv.status,
+          data: inv
+        });
+
+        invoices.unshift(inv);
+        localStorage.setItem(invoicesKey(), JSON.stringify(invoices));
+        monthlyCount = invoices.filter((item) => item.monthKey === monthKey()).length;
+
+        renderPlanUI();
+        renderPreview(inv);
+        renderHistory();
+
+        if (error) {
+          showNotice($("statusMsg"), `Saved locally, but Supabase insert failed: ${error.message}`, true);
+        } else {
+          showNotice($("statusMsg"), `Invoice #${inv.number} created and synced to Supabase!`, false);
+        }
+      });
+    });
+
+    $("issueDate").valueAsDate = new Date();
+    addLineItem("Consultation / Service", 1, "");
+    loadPublicReviews();
+
+    sb.auth.onAuthStateChange((_event, session) => {
+      currentUser = session?.user || null;
+      if (currentUser) {
+        $("authCard").classList.add("hidden");
+        $("appSection").classList.remove("hidden");
+        loadUserState();
+      } else {
+        closeReviewModal();
+        $("appSection").classList.add("hidden");
+        $("authCard").classList.remove("hidden");
+        loadPublicReviews();
+      }
+    });
+  </script>
+</body>
+</html>
